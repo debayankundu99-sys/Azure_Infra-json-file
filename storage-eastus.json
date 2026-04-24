@@ -1,0 +1,84 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "storageAccountName": {
+      "type": "string",
+      "defaultValue": "eastusstoragezrs123",
+      "metadata": {
+        "description": "LRS Storage Account Name"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "eastus"
+    },
+    "rbacUserObjectId": {
+      "type": "string",
+      "metadata": {
+        "description": "Object ID of user or service principal to assign storage roles"
+      }
+    }
+  },
+  "resources": [
+
+    /* --------------------------
+       LRS STORAGE ACCOUNT
+       -------------------------- */
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-01-01",
+      "name": "[parameters('storageAccountName')]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "kind": "StorageV2",
+      "properties": {
+        "supportsHttpsTrafficOnly": true,
+        "minimumTlsVersion": "TLS1_2",
+        "allowBlobPublicAccess": false
+      }
+    },
+
+    /* --------------------------
+       RBAC ROLE ASSIGNMENT
+       -------------------------- */
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(parameters('storageAccountName'), 'StorageBlobDataContributor')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId":
+          "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]",
+        "principalId": "[parameters('rbacUserObjectId')]",
+        "principalType": "User"
+      }
+    }
+  ],
+
+  /* --------------------------
+     OUTPUTS (URLS + KEYS + SAS)
+     -------------------------- */
+  "outputs": {
+    "storageAccountName": {
+      "type": "string",
+      "value": "[parameters('storageAccountName')]"
+    },
+    "blobServiceUrl": {
+      "type": "string",
+      "value": "[reference(parameters('storageAccountName')).primaryEndpoints.blob]"
+    },
+    "storageAccountKeys": {
+      "type": "secureObject",
+      "value": "[listKeys(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), '2023-01-01')]"
+    },
+    "sasTokenExample": {
+      "type": "string",
+      "value": "[listAccountSas(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), '2023-01-01', json('{\"signedServices\":\"b\",\"signedPermission\":\"rwdlac\",\"signedResourceTypes\":\"sco\",\"signedProtocol\":\"https\",\"signedExpiry\":\"2026-12-31T23:59:59Z\"}')).accountSasToken]"
+    }
+  }
+}

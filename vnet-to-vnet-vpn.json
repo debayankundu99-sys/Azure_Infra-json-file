@@ -1,0 +1,138 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "resources": [
+
+    /* ---------- Gateway Subnets ---------- */
+
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2023-02-01",
+      "name": "eastus-vnet/GatewaySubnet",
+      "properties": {
+        "addressPrefix": "10.1.255.0/27"
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworks/subnets",
+      "apiVersion": "2023-02-01",
+      "name": "eastus2-vnet/GatewaySubnet",
+      "properties": {
+        "addressPrefix": "10.20.255.0/27"
+      }
+    },
+
+    /* ---------- NEW ZONAL STANDARD PUBLIC IPs ---------- */
+
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2023-02-01",
+      "name": "eastus-vpn-pip-az-zonal",
+      "location": "eastus",
+      "zones": ["1", "2", "3"],
+      "sku": { "name": "Standard" },
+      "properties": {
+        "publicIPAllocationMethod": "Static"
+      }
+    },
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2023-02-01",
+      "name": "eastus2-vpn-pip-az-zonal",
+      "location": "eastus2",
+      "zones": ["1", "2", "3"],
+      "sku": { "name": "Standard" },
+      "properties": {
+        "publicIPAllocationMethod": "Static"
+      }
+    },
+
+    /* ---------- AZ VPN GATEWAYS (REQUIRED) ---------- */
+
+    {
+      "type": "Microsoft.Network/virtualNetworkGateways",
+      "apiVersion": "2023-02-01",
+      "name": "eastus-vpn-gateway",
+      "location": "eastus",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses','eastus-vpn-pip-az-zonal')]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets','eastus-vnet','GatewaySubnet')]"
+      ],
+      "properties": {
+        "gatewayType": "Vpn",
+        "vpnType": "RouteBased",
+        "sku": {
+          "name": "VpnGw1AZ",
+          "tier": "VpnGw1AZ"
+        },
+        "ipConfigurations": [
+          {
+            "name": "gw-ipconfig",
+            "properties": {
+              "subnet": {
+                "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets','eastus-vnet','GatewaySubnet')]"
+              },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses','eastus-vpn-pip-az-zonal')]"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/virtualNetworkGateways",
+      "apiVersion": "2023-02-01",
+      "name": "eastus2-vpn-gateway",
+      "location": "eastus2",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses','eastus2-vpn-pip-az-zonal')]",
+        "[resourceId('Microsoft.Network/virtualNetworks/subnets','eastus2-vnet','GatewaySubnet')]"
+      ],
+      "properties": {
+        "gatewayType": "Vpn",
+        "vpnType": "RouteBased",
+        "sku": {
+          "name": "VpnGw1AZ",
+          "tier": "VpnGw1AZ"
+        },
+        "ipConfigurations": [
+          {
+            "name": "gw-ipconfig",
+            "properties": {
+              "subnet": {
+                "id": "[resourceId('Microsoft.Network/virtualNetworks/subnets','eastus2-vnet','GatewaySubnet')]"
+              },
+              "publicIPAddress": {
+                "id": "[resourceId('Microsoft.Network/publicIPAddresses','eastus2-vpn-pip-az-zonal')]"
+              }
+            }
+          }
+        ]
+      }
+    },
+
+    /* ---------- VNET‑TO‑VNET CONNECTION ---------- */
+
+    {
+      "type": "Microsoft.Network/connections",
+      "apiVersion": "2023-02-01",
+      "name": "eastus-to-eastus2-vpn",
+      "location": "eastus",
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/virtualNetworkGateways','eastus-vpn-gateway')]",
+        "[resourceId('Microsoft.Network/virtualNetworkGateways','eastus2-vpn-gateway')]"
+      ],
+      "properties": {
+        "connectionType": "Vnet2Vnet",
+        "sharedKey": "AzureSecureSharedKey@123",
+        "virtualNetworkGateway1": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworkGateways','eastus-vpn-gateway')]"
+        },
+        "virtualNetworkGateway2": {
+          "id": "[resourceId('Microsoft.Network/virtualNetworkGateways','eastus2-vpn-gateway')]"
+        }
+      }
+    }
+  ]
+}
